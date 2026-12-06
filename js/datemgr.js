@@ -459,11 +459,10 @@ function csvCell(v){v=String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""
 const EX_COLS=['date','time','seat','drink','kind','team','rem','url'];
 const EXPORTERS={
   csv:rows=>['\uFEFF'+EX_COLS.join(',')].concat(rows.map(r=>EX_COLS.map(c=>csvCell(r[c])).join(','))).join('\r\n'),
-  txt:rows=>rows.map(r=>EX_COLS.map(c=>r[c]).join('\t')).join('\n'),
   json:rows=>JSON.stringify(rows,null,2),
   html:rows=>'<!DOCTYPE html>\n<html lang="ja"><head><meta charset="UTF-8"><title>チケット一覧</title></head><body>\n<table border="1" cellpadding="4" cellspacing="0">\n<thead><tr><th>日付</th><th>時間</th><th>席</th><th>のみもの</th><th>席種</th><th>チーム</th><th>備考</th><th>URL</th></tr></thead>\n<tbody>\n'+rows.map(r=>'<tr>'+EX_COLS.map(c=>'<td>'+esc(r[c])+'</td>').join('')+'</tr>').join('\n')+'\n</tbody></table>\n</body></html>'
 };
-const EXMIME={csv:'text/csv;charset=utf-8',txt:'text/plain;charset=utf-8',json:'application/json;charset=utf-8',html:'text/html;charset=utf-8'};
+const EXMIME={csv:'text/csv;charset=utf-8',json:'application/json;charset=utf-8',html:'text/html;charset=utf-8'};
 document.querySelectorAll('[data-ex]').forEach(b=>{
   b.onclick=()=>{
     const f=b.dataset.ex;

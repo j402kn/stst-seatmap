@@ -103,8 +103,13 @@ function openSeatModal(k){
   const list=(countMap()[k]||[]).slice().sort(byDate);
   document.getElementById('modalTitle').textContent=seatName(k);
   const tb=document.querySelector('#modalTable tbody');tb.innerHTML='';
-  if(!list.length)tb.innerHTML='<tr><td colspan="4">この席のチケットはありません</td></tr>';
-  list.forEach(t=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${esc(t.date.label)}${evHTML(t)}</td><td>${esc(t.time)}</td><td>${teamChip(t)}</td><td>${esc(t.drink)}</td>`;tb.appendChild(tr);});
+  if(!list.length)tb.innerHTML='<tr><td colspan="6">この席のチケットはありません</td></tr>';
+  list.forEach(t=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(t.date.label)}${evHTML(t)}</td><td>${esc(t.time)}</td><td>${teamChip(t)}</td><td>${esc(t.drink)}</td><td><input type="text" class="remin" maxlength="200" aria-label="備考" value="${esc(t.rem||'')}"></td><td>${urlCell(t.url)}</td>`;
+    tr.querySelector('.remin').onchange=e=>{if(typeof t.sid==='number'){setRem(t.sid,e.target.value);say('備考を保存しました');}};
+    tb.appendChild(tr);
+  });
   lastFocus=document.activeElement;
   document.getElementById('seatModal').classList.add('open');
   document.querySelector('main').inert=true;
@@ -120,6 +125,12 @@ document.getElementById('seatModal').addEventListener('click',e=>{if(e.target.id
 document.addEventListener('keydown',e=>{
   if(!document.getElementById('seatModal').classList.contains('open'))return;
   if(e.key==='Escape')closeModal();
-  if(e.key==='Tab'){e.preventDefault();document.getElementById('modalClose').focus();}
+  if(e.key==='Tab'){
+    const f=[...document.querySelectorAll('#seatModal input,#seatModal a[href],#seatModal button')];
+    if(!f.length)return;
+    const i=f.indexOf(document.activeElement);
+    const n=e.shiftKey?(i<=0?f.length-1:i-1):(i<0||i===f.length-1?0:i+1);
+    e.preventDefault();f[n].focus();
+  }
 });
 function render(){const map=countMap();paint(map);renderDup(map);renderMonthBar();renderTables();renderStats();renderWarn();renderCalendar();}

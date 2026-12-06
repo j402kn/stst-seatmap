@@ -5,7 +5,7 @@ function paintSeat(o,n){
   o.label.setAttribute('font-size',(pal.big?o.fs*1.15:o.fs).toFixed(1));
   let halo=null, fr={c:fc,w:w};
   if(n>0)halo={c:'#000000',w:w+2.6};
-  if(o.added&&n===0)fr={c:fc,w:2,d:'3,2'};
+  
   if(halo){o.halo.setAttribute('display','block');o.halo.setAttribute('stroke',halo.c);o.halo.setAttribute('stroke-width',halo.w);}
   else o.halo.setAttribute('display','none');
   o.fr.setAttribute('stroke',fr.c);o.fr.setAttribute('stroke-width',fr.w);
@@ -18,11 +18,12 @@ const svg=document.getElementById('seatmap');
 const PAGES=['all','A','B','C','D'];
 const blockEls={A:[],B:[],C:[],D:[],all:[]};
 const allEls=[];
+const D_PS=[4,5,8,9,10,11,12];
 const BLOCKS={
- A:{c:-85,rows:[{t:'P',n:5,add:[5]},{t:'P',n:6},{t:'P',n:7},{t:'S',n:9},{t:'S',n:9},{t:'S',n:12,add:[10,11,12]},{t:'S',n:5,add:[5]}],sofas:[{n:1,a:-70},{n:2,a:-85},{n:3,a:-100}]},
- B:{c:-145,rows:[{t:'P',n:6},{t:'P',n:8,add:[8]},{t:'P',n:9,add:[9]},{t:'S',n:10},{t:'S',n:11},null,{t:'S',n:9,add:[8,9]}],sofas:[1,2,3,4,5,6,7,9,10]},
- C:{c:145,rows:[{t:'P',n:6},{t:'P',n:8,add:[8]},{t:'P',n:8},{t:'S',n:10},{t:'S',n:11},null,{t:'S',n:8,add:[8]}],sofas:[]},
- D:{c:85,rows:[{t:'P',n:5,add:[5]},{t:'P',n:6},{t:'P',n:7},{t:'S',n:9},{t:'S',n:9},{t:'S',n:12,add:[10,11,12]}],sofas:Array.from({length:12},(_,i)=>({n:i+1,a:112-i*54/11}))}
+ A:{c:-85,rows:[{t:'P',n:5,add:[5]},{t:'P',n:6},{t:'P',n:7},{t:'S',n:9},{t:'S',n:11,add:[10,11]},{t:'S',n:12,add:[10,11,12]},{t:'S',n:5,add:[5]}],sofas:[{n:1,a:-70},{n:2,a:-85},{n:3,a:-100}]},
+ B:{c:-145,rows:[{t:'P',n:6},{t:'P',n:8,add:[8]},{t:'P',n:9,add:[9]},{t:'S',n:10},{t:'S',n:12,add:[12]},null,{t:'S',n:9,add:[8,9]}],sofas:[1,2,3,4,5,6,7,9,10]},
+ C:{c:145,rows:[{t:'P',n:6},{t:'P',n:8,add:[8]},{t:'P',n:9,add:[9]},{t:'S',n:10},{t:'S',n:11},null,{t:'S',n:8,add:[8]}],sofas:[]},
+ D:{c:85,rows:[{t:'P',n:5,add:[5]},{t:'P',n:6},{t:'P',n:7},{t:'S',n:9},{t:'S',n:11,add:[10,11]},{t:'S',n:12,add:[10,11,12]}],sofas:Array.from({length:12},(_,i)=>({n:i+1,a:112-i*54/11})).filter(s=>D_PS.includes(s.n))}
 };
 function polar(r,deg){const a=deg*Math.PI/180;return [CX+r*Math.sin(a), CY-r*Math.cos(a)];}
 function arcPath(r,a1,a2){const [x1,y1]=polar(r,a1),[x2,y2]=polar(r,a2);return `M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}`;}
@@ -95,7 +96,7 @@ const st=txt(CX,120,'STAGE',22,C.gold);st.setAttribute('letter-spacing','6');put
 function buildLegend(){
   applyPalVars();
   const lab=['0','1','2','3','4+'];
-  const seat=[['lg-p','Premium席（P）'],['lg-s','Class S'],['lg-p','ソファ（PS）'],['lg-add','追加席']];
+  const seat=[['lg-p','Premium席（P）'],['lg-s','Class S'],['lg-p','ソファ（PS）']];
   document.getElementById('legendSeat').innerHTML=seat.map(i=>`<li><span class="sw ${i[0]}" aria-hidden="true"></span>${i[1]}</li>`).join('');
   document.getElementById('legendOwn').innerHTML='<li><span class="swrow">'+lab.map((t,i)=>`<span class="sw swl pc${i}" aria-hidden="true">${t}</span>`).join('')+'</span></li>';
 }
@@ -139,7 +140,7 @@ function resetZoom(){v={...base};applyView();}
 function pageName(p){return p==='all'?'全体':p+'ブロック';}
 function setPage(p,silent){
   if(!boxes.all)measureBoxes();
-  curPage=p;
+  curPage=p;shell.dataset.page=p;
   allEls.forEach(e=>e.style.display='none');
   (p==='all'?allEls:blockEls[p]).forEach(e=>e.style.display='');
   Object.values(seatEls).forEach(o=>o.g.setAttribute('tabindex',(p!=='all'&&o.g.style.display!=='none')?'0':'-1'));

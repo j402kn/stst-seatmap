@@ -8,7 +8,7 @@
 <meta name="color-scheme" content="dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>stst座席マップver0.261114</title>
+<title>stst座席マップver0.261206</title>
 <link rel="stylesheet" href="css/style.css">
 
 </head>
@@ -16,20 +16,12 @@
 
 <a class="skip" href="#main">本文へ移動</a>
 <main id="main" class="wrap">
-<div class="titlebar"><h1>stst座席マップver0.261114</h1><div class="palsel"><button type="button" id="palBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="palMenu"><span class="pb1" aria-hidden="true">配色 ▾</span><span class="pb2" id="palName" aria-hidden="true">標準</span></button><ul id="palMenu" role="listbox" aria-label="配色を選ぶ" hidden></ul></div></div>
+<div class="titlebar"><h1>stst座席マップver0.261206</h1><div class="palsel"><button type="button" id="palBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="palMenu"><span class="pb1" aria-hidden="true">配色 ▾</span><span class="pb2" id="palName" aria-hidden="true">標準</span></button><ul id="palMenu" role="listbox" aria-label="配色を選ぶ" hidden></ul></div></div>
 <div id="live" class="sr-only" role="status" aria-live="polite"></div>
 
-<div class="maintabs" role="group" aria-label="画面の切り替え"><button type="button" data-view="viewMap" aria-pressed="true">座席マップ</button><button type="button" data-view="viewDate" aria-pressed="false">日付管理</button></div>
+<div class="maintabs" role="group" aria-label="画面の切り替え"><button type="button" data-view="viewMap" aria-pressed="true">座席マップ</button><button type="button" data-view="viewDate" aria-pressed="false">日付・チケット管理</button></div>
 <div id="viewMap">
-<details class="panel srcbox" id="srcBox">
-  <summary id="srcTitle">データの保存について</summary>
-  <p class="srcstatus" id="srcStatus" role="status" aria-live="polite">準備中…</p>
-</details>
-
-
-
-
-
+<div class="srcerror" id="seatErrMap" role="alert" hidden></div>
 <nav aria-label="表示するブロックの切り替え">
 <ul class="pagetabs" id="pageTabs">
   <li><button type="button" data-page="all" aria-pressed="true">全体</button></li>
@@ -75,7 +67,7 @@
 </section>
 
 <section class="panel sec" id="secTickets" aria-labelledby="tkTitle">
-  <h2 id="tkTitle">チケット一覧</h2>
+  <div class="sechead"><h2 id="tkTitle">チケット一覧</h2><button type="button" class="btn sm" id="dedupOpen" aria-haspopup="dialog">重複を消去<span class="cntbadge" id="dedupCnt" hidden>0組</span></button></div>
   
   <div class="tablewrap"><table id="ticketTable"><caption>マップに反映された席。席名を押すと該当ブロックに移動します。</caption>
     <thead><tr><th scope="col">公演日</th><th scope="col">時間</th><th scope="col">チーム</th><th scope="col">席</th><th scope="col">のみもの</th></tr></thead><tbody></tbody></table></div>
@@ -118,13 +110,18 @@
 </div>
 <div id="viewDate" hidden>
 <section class="panel" aria-labelledby="dmTitle">
-  <h2 id="dmTitle">日付管理（チケット入力）</h2>
+  <h2 id="dmTitle">日付・チケット管理（チケット入力）</h2>
   <div class="modetabs" role="group" aria-label="入力方法の切り替え">
     <button type="button" data-mode="paste" aria-pressed="true">貼り付けで入力</button>
     <button type="button" data-mode="form" aria-pressed="false">プルダウンで入力</button>
   </div>
 
   <div id="modePaste">
+    <label for="pUrl">チケットURL（今貼り付けているチケットに適用）</label>
+    <p class="smallnote" id="pUrlNote">データは開発元等どこにも送信されません。あなたの端末に保管されます。今のところれすQのURLしか対応しておりません。</p>
+    <input type="url" id="pUrl" class="urlin" inputmode="url" autocomplete="off" placeholder="https://www.s2.e-get.jp/…" aria-describedby="pUrlMsg pUrlNote">
+    <p class="srcerror" id="pUrlMsg" role="alert" hidden></p>
+    
     <label for="ticketInput" id="inLabel">貼り付け：予約メール本文（基本）／JSON／タブ区切り／CSV</label>
     <textarea id="ticketInput" spellcheck="false" placeholder="■公演名／会場／公演日時&#10;【1月公演／第0期】美少女戦士セーラームーン&#10;1970年1月1日(木) 00:00&#10;■席種・券種・料金・座席番号&#10;●Premium seat 【ほうじ茶（ホット）】スーパーセーラームーン 0円&#10;1F Aブロック 1列 1番&#10;●Class A 0円&#10;2F BOX13 3番&#10;--------------------------------"></textarea>
     <p class="hint" id="inMail">予約メール本文は、そのまま貼り付けられます。</p>
@@ -183,12 +180,17 @@ BOX Room  ドリンクなし  2F BOX Room9 1番</pre>
       <div><label for="fDrink">のみもの</label><select id="fDrink"></select><input type="text" id="fDrinkM" placeholder="手入力" hidden></div>
       <div><label for="fTeam">チーム</label>
         <select id="fTeam"><option value="">日程から自動</option><option value="Gold">Team Gold Moon</option><option value="Silver">Team Silver Moon</option></select></div>
+      <div><label for="fUrl">チケットURL</label><input type="url" id="fUrl" class="urlin" inputmode="url" autocomplete="off" placeholder="https://www.s2.e-get.jp/…" aria-describedby="fUrlMsg"></div>
+      <div><label for="fRem">備考</label><input type="text" id="fRem" class="urlin" maxlength="200"></div>
+      <p class="srcerror" id="fUrlMsg" role="alert" hidden></p>
     </div>
     <p class="hint" id="formNote"></p>
+    <p class="smallnote">データは開発元等どこにも送信されません。あなたの端末に保管されます。今のところれすQのURLしか対応しておりません。</p>
     <div class="row"><button type="button" class="btn" id="formAddBtn">追加する</button></div>
   </div>
   <p class="hint" id="inHint"></p>
   <p class="stats" id="statsLine"></p>
+  <div class="srcerror" id="seatErrDate" role="alert" hidden></div>
   <div class="warnbox" id="warnBox" hidden></div>
 </section>
 
@@ -198,7 +200,6 @@ BOX Room  ドリンクなし  2F BOX Room9 1番</pre>
   <input type="file" id="fileIn" accept=".txt,.csv,.tsv,.json,.eml,.html,.htm,text/*,application/json">
   <div class="row exrow" role="group" aria-label="並べ替え後の内容を書き出す">
     <button type="button" class="btn sub" data-ex="csv">CSVで出力</button>
-    <button type="button" class="btn sub" data-ex="txt">TXTで出力</button>
     <button type="button" class="btn sub" data-ex="json">JSONで出力</button>
     <button type="button" class="btn sub" data-ex="html">HTMLで出力</button>
   </div>
@@ -218,10 +219,32 @@ BOX Room  ドリンクなし  2F BOX Room9 1番</pre>
       <th scope="col">席</th>
       <th scope="col" aria-sort="none"><button type="button" class="sortbtn" data-col="drink">のみもの</button></th>
       <th scope="col">チーム</th>
+      <th scope="col">備考</th>
       <th scope="col">削除</th>
+      <th scope="col">URL</th>
     </tr></thead><tbody></tbody></table></div>
 </section>
 </div>
+
+<dialog id="dedupDlg" aria-labelledby="ddTitle">
+  <h2 id="ddTitle">重複を消去</h2>
+  <p class="hint">日付・時間・席がすべて同じチケットです。備考とURLは、入力があるほうを優先して残します。</p>
+  <div class="row">
+    <button type="button" class="btn" id="dedupBulk">まとめて削除（<span id="dedupN">0</span>組）</button>
+    <button type="button" class="btn sub" id="dedupClose">閉じる</button>
+  </div>
+  <div id="dedupList"></div>
+</dialog>
+
+<dialog id="pickDlg" aria-labelledby="pickTitle">
+  <h2 id="pickTitle">どちらを残しますか</h2>
+  <p class="hint" id="pickLead"></p>
+  <div id="pickBody"></div>
+  <div class="row">
+    <button type="button" class="btn" id="pickOk">この内容で削除</button>
+    <button type="button" class="btn sub" id="pickCancel">キャンセル</button>
+  </div>
+</dialog>
 
 <dialog id="importDlg" aria-labelledby="impTitle">
   <h2 id="impTitle">読み込み方法</h2>
@@ -246,11 +269,17 @@ BOX Room  ドリンクなし  2F BOX Room9 1番</pre>
     <p>製作者：j402kn</p>
   </div>
 </details>
+<details class="panel srcbox" id="srcBox">
+  <summary id="srcTitle">データの保存について</summary>
+  <p class="srcstatus" id="srcStatus" role="status" aria-live="polite">準備中…</p>
+  <p>データは開発元等どこにも送信されません。あなたの端末に保管されます。</p>
+  <p>今のところれすQのURLしか対応しておりません。</p>
+</details>
 </main>
 
 <div id="seatModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="card">
   <div class="mhead"><h2 id="modalTitle"></h2><button type="button" class="btn close" id="modalClose">閉じる</button></div>
-  <div class="tablewrap"><table id="modalTable"><thead><tr><th scope="col">公演日</th><th scope="col">時間</th><th scope="col">チーム</th><th scope="col">のみもの</th></tr></thead><tbody></tbody></table></div>
+  <div class="tablewrap"><table id="modalTable"><thead><tr><th scope="col">公演日</th><th scope="col">時間</th><th scope="col">チーム</th><th scope="col">のみもの</th><th scope="col">備考</th><th scope="col">URL</th></tr></thead><tbody></tbody></table></div>
 </div></div>
 
 <dialog id="disclaimer" aria-labelledby="dcTitle">

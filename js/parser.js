@@ -45,7 +45,7 @@ function parseTeam(s,k){
 }
 function normalize(r){
   const date=parseDateAny(r.date); if(!date)return null;
-  return {date,time:normTime(r.time),seatRaw:String(r.seat==null?'':r.seat).trim(),drink:String(r.drink==null?'':r.drink).trim(),kind:String(r.kind==null?'':r.kind).trim(),team:parseTeam(r.team,r.kashikiri),role:String(r.role==null?'':r.role).trim(),mail:!!r.__mail};
+  return {date,time:normTime(r.time),seatRaw:String(r.seat==null?'':r.seat).trim(),drink:String(r.drink==null?'':r.drink).trim(),kind:String(r.kind==null?'':r.kind).trim(),team:parseTeam(r.team,r.kashikiri),role:String(r.role==null?'':r.role).trim(),mail:!!r.__mail,rem:String(r.rem==null?'':r.rem).trim(),url:String(r.url==null?'':r.url).trim(),sid:(typeof r.__sid==='number')?r.__sid:null};
 }
 function tsvToRecords(text){
   const out=[];
@@ -70,7 +70,7 @@ function csvRows(text){
   if(cell!==''||row.length){row.push(cell);rows.push(row);}
   return rows.filter(r=>r.some(c=>String(c).trim()!==''));
 }
-const HEAD_KEYS={date:'date','日付':'date','公演日':'date',time:'time','時間':'time','時刻':'time',seat:'seat','席':'seat','座席':'seat',drink:'drink','のみもの':'drink','ドリンク':'drink',kind:'kind','席種':'kind','種類':'kind',team:'team','チーム':'team'};
+const HEAD_KEYS={date:'date','日付':'date','公演日':'date',time:'time','時間':'time','時刻':'time',seat:'seat','席':'seat','座席':'seat',drink:'drink','のみもの':'drink','ドリンク':'drink',kind:'kind','席種':'kind','種類':'kind',team:'team','チーム':'team',rem:'rem','備考':'rem',url:'url','チケットurl':'url','チケットURL':'url'};
 function csvToRecords(text){
   const rows=csvRows(text);
   if(!rows.length)return [];

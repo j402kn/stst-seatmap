@@ -1,8 +1,178 @@
 const dmById=id=>document.getElementById(id);
-const STORE_KEY='stst202611_store_v2';
+const STORE_KEY='stst202611_store_v3';
+const STORE_KEY_V2='stst202611_store_v2';
 let STORE=[];
 let SORTS=[];
 const BLOCK_ORDER=['A','B','C','D','BOX','BOX Room'];
+
+const TICKET_ORIGIN='https://www.s2.e-get.jp';
+function checkTicketUrl(s){
+  const t=String(s==null?'':s).trim();
+  if(!t)return {ok:true,url:''};
+  if(t.length>2000)return {ok:false,msg:'URLが長すぎます。'};
+  let u;
+  try{u=new URL(t);}catch(e){return {ok:false,msg:'URLの形式が正しくありません。'};}
+  if(u.origin!==TICKET_ORIGIN||u.username||u.password)return {ok:false,msg:TICKET_ORIGIN+' のURLのみ受け付けます。'};
+  return {ok:true,url:u.href};
+}
+function safeUrl(s){const r=checkTicketUrl(s);return r.ok?r.url:'';}
+function urlCell(u){
+  const s=safeUrl(u);
+  return s?`<a class="ulink" href="${esc(s)}" target="_blank" rel="noopener noreferrer" aria-label="チケットURLを開く（新しいタブ）">URL</a>`:'－';
+}
+function upgradeRec(s){return Object.assign({rem:'',url:''},s,{url:safeUrl(s&&s.url)});}
+function setRem(i,v){
+  if(!STORE[i])return;
+  STORE[i].rem=String(v).trim().slice(0,200);
+  dmSave();reflect();
+}
+function showUrlErr(id,msgId,msg){
+  const i=dmById(id),m=dmById(msgId);
+  if(msg){m.textContent=msg;m.hidden=false;i.setAttribute('aria-invalid','true');say(msg);}
+  else{m.textContent='';m.hidden=true;i.removeAttribute('aria-invalid');}
+}
+function bindUrlFields(){
+  [['pUrl','pUrlMsg'],['fUrl','fUrlMsg']].forEach(([i,m])=>{
+    dmById(i).addEventListener('input',()=>{const r=checkTicketUrl(dmById(i).value);showUrlErr(i,m,r.ok?'':r.msg);});
+  });
+}
+let DUP_SIDS=new Set();
+function dupKey(s){
+  const p=parseSeat(s.seat);
+  return s.date+'|'+s.time+'|'+(p?p.key:String(s.seat).normalize('NFKC').replace(/ /g,''));
+}
+function dupGroups(){
+  const m=new Map();
+  STORE.forEach((s,i)=>{const k=dupKey(s);if(!m.has(k))m.set(k,[]);m.get(k).push(i);});
+  return [...m.values()].filter(g=>g.length>1);
+}
+function dupSids(){const set=new Set();dupGroups().forEach(g=>g.forEach(i=>set.add(i)));return set;}
+function dupTag(t){return (typeof t.sid==='number'&&DUP_SIDS.has(t.sid))?'<span class="tag DUP">重複</span>':'';}
+function dupInfo(s){return (s.rem?1:0)+(s.url?1:0);}
+function dupPlan(g){
+  const rows=g.map(i=>({i,s:STORE[i]}));
+  const keep=rows.slice().sort((a,b)=>dupInfo(b.s)-dupInfo(a.s)||a.i-b.i)[0];
+  const others=rows.filter(r=>r!==keep),asks=[];
+  others.forEach(o=>{
+    if(keep.s.rem&&o.s.rem&&keep.s.rem!==o.s.rem)asks.push({f:'rem',a:keep,b:o});
+    if(keep.s.url&&o.s.url&&keep.s.url!==o.s.url)asks.push({f:'url',a:keep,b:o});
+  });
+  return {keep,others,asks};
+}
+function dupApply(p,choice){
+  const k=p.keep.s;
+  p.others.forEach(o=>{if(!k.rem&&o.s.rem)k.rem=o.s.rem;if(!k.url&&o.s.url)k.url=o.s.url;});
+  (choice||[]).forEach(c=>{k[c.f]=c.val;});
+}
+function updateDedupBadge(){
+  const n=dupGroups().length,b=dmById('dedupCnt');
+  b.textContent=n+'組';b.hidden=!n;
+}
+function dupLine(s,keep){
+  return `<span class="tag ${keep?'keep':'del'}">${keep?'残す':'削除'}</span>備考：${s.rem?esc(s.rem):'なし'} ／ URL：${s.url?'あり':'なし'}`;
+}
+function renderDedup(){
+  const gs=dupGroups();
+  dmById('dedupN').textContent=gs.length;
+  dmById('dedupBulk').disabled=!gs.length;
+  const box=dmById('dedupList');box.textContent='';
+  if(!gs.length){const p=document.createElement('p');p.textContent='重複はありません。';box.appendChild(p);}
+  gs.forEach(g=>{
+    const p=dupPlan(g),s0=STORE[g[0]],d=document.createElement('div');
+    d.className='grp';
+    const left=document.createElement('div');
+    let inner=`<h3>${esc(s0.date)} ${esc(s0.time)}　${esc(s0.seat)}</h3>`;
+    g.forEach((i,n)=>{inner+=`<div class="ln${n?'':' first'}">${dupLine(STORE[i],i===p.keep.i)}</div>`;});
+    inner+=`<div class="res">${p.asks.length?'<span class="tag ask">要確認</span>備考またはURLが両方に入力されています。削除時にどちらを残すか選びます。':'自動で決まります。入力のあるほうを残し、空欄は補います。'}</div>`;
+    left.innerHTML=inner;d.appendChild(left);
+    const b=document.createElement('button');
+    b.type='button';b.className='btn sm';b.textContent='この組を削除';
+    b.onclick=()=>dupRun([dupKey(s0)]);
+    d.appendChild(b);box.appendChild(d);
+  });
+}
+let dupQueue=[],dupPickDone=false;
+function dupGroupByKey(k){const g=[];STORE.forEach((s,i)=>{if(dupKey(s)===k)g.push(i);});return g.length>1?g:null;}
+function dupRun(keys){dupQueue=keys.slice();dupStep();}
+function dupStep(){
+  while(dupQueue.length){
+    const g=dupGroupByKey(dupQueue[0]);
+    if(!g){dupQueue.shift();continue;}
+    const q={g,p:dupPlan(g),choice:[]};
+    if(q.p.asks.length){dupPick(q);return;}
+    dupCommit(q);return;
+  }
+  renderDedup();say('重複を削除しました');
+}
+function dupCommit(q){
+  dupApply(q.p,q.choice);
+  const del=new Set(q.p.others.map(o=>o.i));
+  STORE=STORE.filter((_,i)=>!del.has(i));
+  dmSave();reflect();dupQueue.shift();dupStep();
+}
+function dupPick(q){
+  const dlg=dmById('pickDlg'),body=dmById('pickBody');body.textContent='';
+  const s=STORE[q.g[0]];
+  dmById('pickLead').textContent=`${s.date} ${s.time}　${s.seat} は、同じ項目が両方に入力されています。残すほうを選んでください。`;
+  q.p.asks.forEach((a,n)=>{
+    const f=document.createElement('fieldset');f.className='pk';
+    const lg=document.createElement('legend');lg.textContent=a.f==='rem'?'備考':'URL';f.appendChild(lg);
+    const radio=(k,t)=>{const lb=document.createElement('label');lb.innerHTML=`<input type="radio" name="pk${n}" value="${k}"${k?'':' checked'}><span>${t}</span>`;f.appendChild(lb);};
+    if(a.f==='rem'){
+      radio(0,`1行目：「${esc(a.a.s.rem)}」`);radio(1,`2行目：「${esc(a.b.s.rem)}」`);
+    }else{
+      const m=document.createElement('p');m.className='hint';m.textContent='2つのURLに差異があります。';f.appendChild(m);
+      const bt=document.createElement('button');bt.type='button';bt.className='linkbtn';bt.textContent='URLを表示する';
+      const u=document.createElement('div');u.className='urls';u.hidden=true;
+      u.innerHTML=`1行目：${esc(a.a.s.url)}<br>2行目：${esc(a.b.s.url)}`;
+      bt.onclick=()=>{u.hidden=!u.hidden;bt.textContent=u.hidden?'URLを表示する':'URLを隠す';};
+      f.appendChild(bt);f.appendChild(u);
+      radio(0,'1行目のURLを残す');radio(1,'2行目のURLを残す');
+    }
+    body.appendChild(f);
+  });
+  dmById('pickOk').onclick=()=>{
+    q.p.asks.forEach((a,n)=>{
+      const v=document.querySelector(`input[name="pk${n}"]:checked`).value;
+      q.choice.push({f:a.f,val:(v==='0'?a.a:a.b).s[a.f]});
+    });
+    dupPickDone=true;dlg.close();dupCommit(q);
+  };
+  dmById('pickCancel').onclick=()=>dlg.close();
+  dlg.showModal();
+}
+function bindDedup(){
+  dmById('dedupOpen').onclick=()=>{renderDedup();dmById('dedupDlg').showModal();};
+  dmById('dedupClose').onclick=()=>dmById('dedupDlg').close();
+  dmById('dedupBulk').onclick=()=>dupRun(dupGroups().map(g=>dupKey(STORE[g[0]])));
+  dmById('pickDlg').addEventListener('close',()=>{
+    if(!dupPickDone){dupQueue=[];renderDedup();}
+    dupPickDone=false;
+  });
+}
+
+function renderSeatErr(){
+  const bad=[];
+  STORE.forEach(s=>{
+    const b=blockOf(s);
+    if(!/^[ABCD]$/.test(b))return;
+    if(!parseSeat(s.seat))bad.push(s);
+  });
+  ['seatErrMap','seatErrDate'].forEach(id=>{
+    const e=dmById(id);e.textContent='';
+    if(!bad.length){e.hidden=true;return;}
+    e.hidden=false;
+    const h=document.createElement('strong');
+    h.textContent=`エラー：座席図にない席のチケットが${bad.length}件あります。`;
+    e.appendChild(h);
+    const ul=document.createElement('ul');
+    bad.slice(0,20).forEach(s=>{const li=document.createElement('li');li.textContent=`${s.date} ${s.time} ${s.seat}`;ul.appendChild(li);});
+    e.appendChild(ul);
+    const p=document.createElement('p');
+    p.textContent='これらは座席マップに表示されません。入力済みのチケットの表から削除してください。';
+    e.appendChild(p);
+  });
+}
 
 //BT-START
 const FORM_KINDS=['Premium seat','Class S','PS','Class A','BOX Room'];
@@ -51,6 +221,8 @@ function toStoreRec(r){
     drink:pickField(r,['drink','のみもの','ドリンク']),
     kind:pickField(r,['kind','席種','種類']),
     team:pickField(r,['team','チーム']),
+    rem:pickField(r,['rem','備考']).slice(0,200),
+    url:safeUrl(pickField(r,['url','URL','チケットURL'])),
     kashikiri:pickField(r,['kashikiri']),
     role:pickField(r,['role','役割']),
     mail:!!r.__mail
@@ -63,7 +235,9 @@ function recsToStore(recs){
 }
 function reflect(){
   lastHL=null;
-  loadRecords(STORE.map((s,i)=>({date:s.date,time:s.time,seat:s.seat,drink:s.drink,kind:s.kind,team:s.team,kashikiri:s.kashikiri,role:s.role,__mail:s.mail,__line:i+1})));
+  DUP_SIDS=dupSids();
+  loadRecords(STORE.map((s,i)=>({date:s.date,time:s.time,seat:s.seat,drink:s.drink,kind:s.kind,team:s.team,kashikiri:s.kashikiri,role:s.role,rem:s.rem,url:s.url,__mail:s.mail,__line:i+1,__sid:i})));
+  renderSeatErr();updateDedupBadge();
   renderDmTable();
 }
 function blockOf(s){
@@ -98,11 +272,12 @@ function renderDmTable(){
     const tr=document.createElement('tr');
     const d=parseDateAny(s.date);
     const b=blockOf(s);
-    tr.innerHTML=`<td>${esc(d?d.short:s.date)}</td><td>${esc(s.time)}</td><td>${esc(b||'－')}</td><td>${esc(s.kind||'－')}</td><td>${esc(s.seat)}</td><td>${esc(s.drink)}</td><td>${esc(s.team||'－')}</td><td><button type="button" class="btn sub delbtn" aria-label="この行を削除">削除</button></td>`;
+    tr.innerHTML=`<td>${esc(d?d.short:s.date)}</td><td>${esc(s.time)}</td><td>${esc(b||'－')}</td><td>${esc(s.kind||'－')}</td><td>${esc(s.seat)}</td><td>${esc(s.drink)}</td><td>${esc(s.team||'－')}</td><td><input type="text" class="remin" maxlength="200" aria-label="備考" value="${esc(s.rem||'')}"></td><td><button type="button" class="btn sub delbtn" aria-label="この行を削除">削除</button></td><td>${urlCell(s.url)}</td>`;
+    tr.querySelector('.remin').onchange=e=>{setRem(s.idx,e.target.value);say('備考を保存しました');};
     tr.querySelector('.delbtn').onclick=()=>{STORE.splice(s.idx,1);dmSave();reflect();say('1件削除しました');};
     tb.appendChild(tr);
   });
-  if(!STORE.length){const tr=document.createElement('tr');tr.innerHTML='<td colspan="8">まだ入力がありません</td>';tb.appendChild(tr);}
+  if(!STORE.length){const tr=document.createElement('tr');tr.innerHTML='<td colspan="10">まだ入力がありません</td>';tb.appendChild(tr);}
   document.querySelectorAll('#dmTable .sortbtn').forEach(btn=>{
     const col=btn.dataset.col,k=SORTS.findIndex(x=>x.col===col),th=btn.parentNode;
     if(k<0){th.setAttribute('aria-sort','none');btn.textContent=COLNAME[col];}
@@ -134,8 +309,12 @@ function addRecords(recs,replace){
 dmById('applyBtn').onclick=()=>{
   const ta=dmById('ticketInput');
   if(!ta.value.trim()){say('入力欄が空です');return;}
-  const n=addRecords(textToRecords(ta.value),false);
-  if(n)ta.value='';
+  const uc=checkTicketUrl(dmById('pUrl').value);
+  if(!uc.ok){showUrlErr('pUrl','pUrlMsg',uc.msg);return;}
+  const recs=textToRecords(ta.value);
+  if(uc.url)recs.forEach(r=>{r.url=uc.url;});
+  const n=addRecords(recs,false);
+  if(n){ta.value='';dmById('pUrl').value='';showUrlErr('pUrl','pUrlMsg','');}
 };
 dmById('clearBtn').onclick=()=>{dmById('ticketInput').value='';say('入力欄を空にしました');};
 dmById('allDelBtn').onclick=()=>{
@@ -243,7 +422,11 @@ dmById('formAddBtn').onclick=()=>{
   if(Number.isNaN(f.row)||Number.isNaN(f.num)||Number.isNaN(f.box)){hint.textContent='手入力は1以上の整数で入力してください。';say('手入力は1以上の整数で入力してください');return;}
   const r=buildTicket(f);
   if(r.err){hint.textContent=r.err;say(r.err);return;}
-  addRecords([r.rec],false);
+  const uc=checkTicketUrl(dmById('fUrl').value);
+  if(!uc.ok){showUrlErr('fUrl','fUrlMsg',uc.msg);return;}
+  r.rec.rem=dmById('fRem').value.trim().slice(0,200);
+  r.rec.url=uc.url;
+  if(addRecords([r.rec],false)){dmById('fRem').value='';dmById('fUrl').value='';showUrlErr('fUrl','fUrlMsg','');}
 };
 
 const impDlg=dmById('importDlg');
@@ -271,16 +454,15 @@ function dl(name,mime,text){
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-function exportRows(){return sortedRows().map(s=>({date:s.date,time:s.time,seat:s.seat,drink:s.drink,kind:s.kind,team:s.team}));}
+function exportRows(){return sortedRows().map(s=>({date:s.date,time:s.time,seat:s.seat,drink:s.drink,kind:s.kind,team:s.team,rem:s.rem||'',url:s.url||''}));}
 function csvCell(v){v=String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
-const EX_COLS=['date','time','seat','drink','kind','team'];
+const EX_COLS=['date','time','seat','drink','kind','team','rem','url'];
 const EXPORTERS={
   csv:rows=>['\uFEFF'+EX_COLS.join(',')].concat(rows.map(r=>EX_COLS.map(c=>csvCell(r[c])).join(','))).join('\r\n'),
-  txt:rows=>rows.map(r=>EX_COLS.map(c=>r[c]).join('\t')).join('\n'),
   json:rows=>JSON.stringify(rows,null,2),
-  html:rows=>'<!DOCTYPE html>\n<html lang="ja"><head><meta charset="UTF-8"><title>チケット一覧</title></head><body>\n<table border="1" cellpadding="4" cellspacing="0">\n<thead><tr><th>日付</th><th>時間</th><th>席</th><th>のみもの</th><th>席種</th><th>チーム</th></tr></thead>\n<tbody>\n'+rows.map(r=>'<tr>'+EX_COLS.map(c=>'<td>'+esc(r[c])+'</td>').join('')+'</tr>').join('\n')+'\n</tbody></table>\n</body></html>'
+  html:rows=>'<!DOCTYPE html>\n<html lang="ja"><head><meta charset="UTF-8"><title>チケット一覧</title></head><body>\n<table border="1" cellpadding="4" cellspacing="0">\n<thead><tr><th>日付</th><th>時間</th><th>席</th><th>のみもの</th><th>席種</th><th>チーム</th><th>備考</th><th>URL</th></tr></thead>\n<tbody>\n'+rows.map(r=>'<tr>'+EX_COLS.map(c=>'<td>'+esc(r[c])+'</td>').join('')+'</tr>').join('\n')+'\n</tbody></table>\n</body></html>'
 };
-const EXMIME={csv:'text/csv;charset=utf-8',txt:'text/plain;charset=utf-8',json:'application/json;charset=utf-8',html:'text/html;charset=utf-8'};
+const EXMIME={csv:'text/csv;charset=utf-8',json:'application/json;charset=utf-8',html:'text/html;charset=utf-8'};
 document.querySelectorAll('[data-ex]').forEach(b=>{
   b.onclick=()=>{
     const f=b.dataset.ex;
@@ -293,7 +475,8 @@ document.querySelectorAll('[data-ex]').forEach(b=>{
 function dmInit(){
   try{
     const raw=localStorage.getItem(STORE_KEY);
-    if(raw){const a=JSON.parse(raw);if(Array.isArray(a))STORE=a;}
+    if(raw){const a=JSON.parse(raw);if(Array.isArray(a))STORE=a.map(upgradeRec);}
+    else if(localStorage.getItem(STORE_KEY_V2)){const a=JSON.parse(localStorage.getItem(STORE_KEY_V2));if(Array.isArray(a)){STORE=a.map(upgradeRec);dmSave();}}
     else{
       const old=localStorage.getItem('stst202611_tickets_v1');
       if(old){STORE=recsToStore(textToRecords(old)).out;dmSave();}
@@ -301,7 +484,7 @@ function dmInit(){
   }catch(e){STORE=[];}
   fillDate();
   fillNumSel('fRow',MAX_ROW);fillNumSel('fNum',MAX_NUM);fillNumSel('fBox',MAX_BOX);
-  fillDrink();syncForm();
+  fillDrink();syncForm();bindUrlFields();bindDedup();
   dmById('inHint').textContent='入力内容はこの端末（localStorage）にだけ保存され、外部には送信されません。新しく追加した行は表の上に入ります。';
   reflect();
 }

@@ -67,7 +67,7 @@
 </section>
 
 <section class="panel sec" id="secTickets" aria-labelledby="tkTitle">
-  <h2 id="tkTitle">チケット一覧</h2>
+  <div class="sechead"><h2 id="tkTitle">チケット一覧</h2><button type="button" class="btn sm" id="dedupOpen" aria-haspopup="dialog">重複を消去<span class="cntbadge" id="dedupCnt" hidden>0組</span></button></div>
   
   <div class="tablewrap"><table id="ticketTable"><caption>マップに反映された席。席名を押すと該当ブロックに移動します。</caption>
     <thead><tr><th scope="col">公演日</th><th scope="col">時間</th><th scope="col">チーム</th><th scope="col">席</th><th scope="col">のみもの</th></tr></thead><tbody></tbody></table></div>
@@ -117,10 +117,11 @@
   </div>
 
   <div id="modePaste">
-    <label for="pUrl">チケットURL（貼り付けた全チケットに適用）</label>
+    <label for="pUrl">チケットURL（今貼り付けているチケットに適用）</label>
+    <p class="smallnote" id="pUrlNote">データは開発元等どこにも送信されません。あなたの端末に保管されます。今のところれすQのURLしか対応しておりません。</p>
     <input type="url" id="pUrl" class="urlin" inputmode="url" autocomplete="off" placeholder="https://www.s2.e-get.jp/…" aria-describedby="pUrlMsg pUrlNote">
     <p class="srcerror" id="pUrlMsg" role="alert" hidden></p>
-    <p class="hint" id="pUrlNote">データは開発元等どこにも送信されません。あなたの端末に保管されます。<br>今のところれすQのURLしか対応しておりません</p>
+    
     <label for="ticketInput" id="inLabel">貼り付け：予約メール本文（基本）／JSON／タブ区切り／CSV</label>
     <textarea id="ticketInput" spellcheck="false" placeholder="■公演名／会場／公演日時&#10;【1月公演／第0期】美少女戦士セーラームーン&#10;1970年1月1日(木) 00:00&#10;■席種・券種・料金・座席番号&#10;●Premium seat 【ほうじ茶（ホット）】スーパーセーラームーン 0円&#10;1F Aブロック 1列 1番&#10;●Class A 0円&#10;2F BOX13 3番&#10;--------------------------------"></textarea>
     <p class="hint" id="inMail">予約メール本文は、そのまま貼り付けられます。</p>
@@ -129,7 +130,7 @@
       <button type="button" class="btn sub" id="clearBtn">入力欄を空にする</button>
     </div>
     <details class="fmtbox" id="fmtBox">
-      <summary><span>受け付ける書式の凡例</span><span class="pdhint">押して書式を選ぶ</span></summary>
+      <summary>受け付ける書式の凡例</summary>
       <h3>1. 予約メール本文（基本）</h3>
       <pre>■公演名／会場／公演日時
 1970年1月1日(木) 00:00
@@ -184,7 +185,7 @@ BOX Room  ドリンクなし  2F BOX Room9 1番</pre>
       <p class="srcerror" id="fUrlMsg" role="alert" hidden></p>
     </div>
     <p class="hint" id="formNote"></p>
-    <p class="hint">データは開発元等どこにも送信されません。あなたの端末に保管されます。今のところれすQのURLしか対応しておりません</p>
+    <p class="smallnote">データは開発元等どこにも送信されません。あなたの端末に保管されます。今のところれすQのURLしか対応しておりません。</p>
     <div class="row"><button type="button" class="btn" id="formAddBtn">追加する</button></div>
   </div>
   <p class="hint" id="inHint"></p>
@@ -226,6 +227,26 @@ BOX Room  ドリンクなし  2F BOX Room9 1番</pre>
 </section>
 </div>
 
+<dialog id="dedupDlg" aria-labelledby="ddTitle">
+  <h2 id="ddTitle">重複を消去</h2>
+  <p class="hint">日付・時間・席がすべて同じチケットです。備考とURLは、入力があるほうを優先して残します。</p>
+  <div class="row">
+    <button type="button" class="btn" id="dedupBulk">まとめて削除（<span id="dedupN">0</span>組）</button>
+    <button type="button" class="btn sub" id="dedupClose">閉じる</button>
+  </div>
+  <div id="dedupList"></div>
+</dialog>
+
+<dialog id="pickDlg" aria-labelledby="pickTitle">
+  <h2 id="pickTitle">どちらを残しますか</h2>
+  <p class="hint" id="pickLead"></p>
+  <div id="pickBody"></div>
+  <div class="row">
+    <button type="button" class="btn" id="pickOk">この内容で削除</button>
+    <button type="button" class="btn sub" id="pickCancel">キャンセル</button>
+  </div>
+</dialog>
+
 <dialog id="importDlg" aria-labelledby="impTitle">
   <h2 id="impTitle">読み込み方法</h2>
   <p id="impMsg"></p>
@@ -253,7 +274,7 @@ BOX Room  ドリンクなし  2F BOX Room9 1番</pre>
   <summary id="srcTitle">データの保存について</summary>
   <p class="srcstatus" id="srcStatus" role="status" aria-live="polite">準備中…</p>
   <p>データは開発元等どこにも送信されません。あなたの端末に保管されます。</p>
-  <p>今のところれすQのURLしか対応しておりません</p>
+  <p>今のところれすQのURLしか対応しておりません。</p>
 </details>
 </main>
 

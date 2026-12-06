@@ -36,6 +36,121 @@ function bindUrlFields(){
     dmById(i).addEventListener('input',()=>{const r=checkTicketUrl(dmById(i).value);showUrlErr(i,m,r.ok?'':r.msg);});
   });
 }
+let DUP_SIDS=new Set();
+function dupKey(s){
+  const p=parseSeat(s.seat);
+  return s.date+'|'+s.time+'|'+(p?p.key:String(s.seat).normalize('NFKC').replace(/ /g,''));
+}
+function dupGroups(){
+  const m=new Map();
+  STORE.forEach((s,i)=>{const k=dupKey(s);if(!m.has(k))m.set(k,[]);m.get(k).push(i);});
+  return [...m.values()].filter(g=>g.length>1);
+}
+function dupSids(){const set=new Set();dupGroups().forEach(g=>g.forEach(i=>set.add(i)));return set;}
+function dupTag(t){return (typeof t.sid==='number'&&DUP_SIDS.has(t.sid))?'<span class="tag DUP">重複</span>':'';}
+function dupInfo(s){return (s.rem?1:0)+(s.url?1:0);}
+function dupPlan(g){
+  const rows=g.map(i=>({i,s:STORE[i]}));
+  const keep=rows.slice().sort((a,b)=>dupInfo(b.s)-dupInfo(a.s)||a.i-b.i)[0];
+  const others=rows.filter(r=>r!==keep),asks=[];
+  others.forEach(o=>{
+    if(keep.s.rem&&o.s.rem&&keep.s.rem!==o.s.rem)asks.push({f:'rem',a:keep,b:o});
+    if(keep.s.url&&o.s.url&&keep.s.url!==o.s.url)asks.push({f:'url',a:keep,b:o});
+  });
+  return {keep,others,asks};
+}
+function dupApply(p,choice){
+  const k=p.keep.s;
+  p.others.forEach(o=>{if(!k.rem&&o.s.rem)k.rem=o.s.rem;if(!k.url&&o.s.url)k.url=o.s.url;});
+  (choice||[]).forEach(c=>{k[c.f]=c.val;});
+}
+function updateDedupBadge(){
+  const n=dupGroups().length,b=dmById('dedupCnt');
+  b.textContent=n+'組';b.hidden=!n;
+}
+function dupLine(s,keep){
+  return `<span class="tag ${keep?'keep':'del'}">${keep?'残す':'削除'}</span>備考：${s.rem?esc(s.rem):'なし'} ／ URL：${s.url?'あり':'なし'}`;
+}
+function renderDedup(){
+  const gs=dupGroups();
+  dmById('dedupN').textContent=gs.length;
+  dmById('dedupBulk').disabled=!gs.length;
+  const box=dmById('dedupList');box.textContent='';
+  if(!gs.length){const p=document.createElement('p');p.textContent='重複はありません。';box.appendChild(p);}
+  gs.forEach(g=>{
+    const p=dupPlan(g),s0=STORE[g[0]],d=document.createElement('div');
+    d.className='grp';
+    const left=document.createElement('div');
+    let inner=`<h3>${esc(s0.date)} ${esc(s0.time)}　${esc(s0.seat)}</h3>`;
+    g.forEach((i,n)=>{inner+=`<div class="ln${n?'':' first'}">${dupLine(STORE[i],i===p.keep.i)}</div>`;});
+    inner+=`<div class="res">${p.asks.length?'<span class="tag ask">要確認</span>備考またはURLが両方に入力されています。削除時にどちらを残すか選びます。':'自動で決まります。入力のあるほうを残し、空欄は補います。'}</div>`;
+    left.innerHTML=inner;d.appendChild(left);
+    const b=document.createElement('button');
+    b.type='button';b.className='btn sm';b.textContent='この組を削除';
+    b.onclick=()=>dupRun([dupKey(s0)]);
+    d.appendChild(b);box.appendChild(d);
+  });
+}
+let dupQueue=[],dupPickDone=false;
+function dupGroupByKey(k){const g=[];STORE.forEach((s,i)=>{if(dupKey(s)===k)g.push(i);});return g.length>1?g:null;}
+function dupRun(keys){dupQueue=keys.slice();dupStep();}
+function dupStep(){
+  while(dupQueue.length){
+    const g=dupGroupByKey(dupQueue[0]);
+    if(!g){dupQueue.shift();continue;}
+    const q={g,p:dupPlan(g),choice:[]};
+    if(q.p.asks.length){dupPick(q);return;}
+    dupCommit(q);return;
+  }
+  renderDedup();say('重複を削除しました');
+}
+function dupCommit(q){
+  dupApply(q.p,q.choice);
+  const del=new Set(q.p.others.map(o=>o.i));
+  STORE=STORE.filter((_,i)=>!del.has(i));
+  dmSave();reflect();dupQueue.shift();dupStep();
+}
+function dupPick(q){
+  const dlg=dmById('pickDlg'),body=dmById('pickBody');body.textContent='';
+  const s=STORE[q.g[0]];
+  dmById('pickLead').textContent=`${s.date} ${s.time}　${s.seat} は、同じ項目が両方に入力されています。残すほうを選んでください。`;
+  q.p.asks.forEach((a,n)=>{
+    const f=document.createElement('fieldset');f.className='pk';
+    const lg=document.createElement('legend');lg.textContent=a.f==='rem'?'備考':'URL';f.appendChild(lg);
+    const radio=(k,t)=>{const lb=document.createElement('label');lb.innerHTML=`<input type="radio" name="pk${n}" value="${k}"${k?'':' checked'}><span>${t}</span>`;f.appendChild(lb);};
+    if(a.f==='rem'){
+      radio(0,`1行目：「${esc(a.a.s.rem)}」`);radio(1,`2行目：「${esc(a.b.s.rem)}」`);
+    }else{
+      const m=document.createElement('p');m.className='hint';m.textContent='2つのURLに差異があります。';f.appendChild(m);
+      const bt=document.createElement('button');bt.type='button';bt.className='linkbtn';bt.textContent='URLを表示する';
+      const u=document.createElement('div');u.className='urls';u.hidden=true;
+      u.innerHTML=`1行目：${esc(a.a.s.url)}<br>2行目：${esc(a.b.s.url)}`;
+      bt.onclick=()=>{u.hidden=!u.hidden;bt.textContent=u.hidden?'URLを表示する':'URLを隠す';};
+      f.appendChild(bt);f.appendChild(u);
+      radio(0,'1行目のURLを残す');radio(1,'2行目のURLを残す');
+    }
+    body.appendChild(f);
+  });
+  dmById('pickOk').onclick=()=>{
+    q.p.asks.forEach((a,n)=>{
+      const v=document.querySelector(`input[name="pk${n}"]:checked`).value;
+      q.choice.push({f:a.f,val:(v==='0'?a.a:a.b).s[a.f]});
+    });
+    dupPickDone=true;dlg.close();dupCommit(q);
+  };
+  dmById('pickCancel').onclick=()=>dlg.close();
+  dlg.showModal();
+}
+function bindDedup(){
+  dmById('dedupOpen').onclick=()=>{renderDedup();dmById('dedupDlg').showModal();};
+  dmById('dedupClose').onclick=()=>dmById('dedupDlg').close();
+  dmById('dedupBulk').onclick=()=>dupRun(dupGroups().map(g=>dupKey(STORE[g[0]])));
+  dmById('pickDlg').addEventListener('close',()=>{
+    if(!dupPickDone){dupQueue=[];renderDedup();}
+    dupPickDone=false;
+  });
+}
+
 function renderSeatErr(){
   const bad=[];
   STORE.forEach(s=>{
@@ -120,8 +235,9 @@ function recsToStore(recs){
 }
 function reflect(){
   lastHL=null;
+  DUP_SIDS=dupSids();
   loadRecords(STORE.map((s,i)=>({date:s.date,time:s.time,seat:s.seat,drink:s.drink,kind:s.kind,team:s.team,kashikiri:s.kashikiri,role:s.role,rem:s.rem,url:s.url,__mail:s.mail,__line:i+1,__sid:i})));
-  renderSeatErr();
+  renderSeatErr();updateDedupBadge();
   renderDmTable();
 }
 function blockOf(s){
@@ -369,7 +485,7 @@ function dmInit(){
   }catch(e){STORE=[];}
   fillDate();
   fillNumSel('fRow',MAX_ROW);fillNumSel('fNum',MAX_NUM);fillNumSel('fBox',MAX_BOX);
-  fillDrink();syncForm();bindUrlFields();
+  fillDrink();syncForm();bindUrlFields();bindDedup();
   dmById('inHint').textContent='入力内容はこの端末（localStorage）にだけ保存され、外部には送信されません。新しく追加した行は表の上に入ります。';
   reflect();
 }

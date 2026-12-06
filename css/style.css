@@ -261,3 +261,29 @@ dialog#disclaimer h2{margin-top:0;}
 .pdhint{margin-left:auto;background:var(--gold);color:var(--gold-ink);border-radius:6px;padding:0 10px;font-size:max(.625rem,calc(.8125rem - 2pt));font-weight:800;white-space:nowrap;}
 #mapshell[data-page="A"] .ctl.zoom{top:10px;bottom:auto;right:10px;}
 #mapshell[data-page="B"] .ctl.zoom,#mapshell[data-page="D"] .ctl.zoom{top:48px;bottom:auto;left:10px;right:auto;}
+
+
+/* ===== v0.261206 重複消去・注意書き ===== */
+.smallnote{font-size:11px;line-height:1.5;color:var(--sub);margin:0 0 6px;}
+.sechead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;}
+.sechead h2{margin:0;}
+.btn.sm{min-height:40px;padding:0 12px;white-space:nowrap;}
+.cntbadge{display:inline-block;margin-left:6px;background:#c00018;color:#fff;border-radius:10px;padding:0 8px;font-size:12px;}
+.tag.DUP{background:#c00018;color:#fff;border-color:#fff;}
+.tag.keep{background:#1a9c4a;color:#fff;}
+.tag.del{background:#555;color:#fff;}
+.tag.ask{background:#fff;color:#8a0010;border-color:#c00018;}
+#dedupDlg,#pickDlg{background:var(--panel);color:var(--text);border:2px solid var(--gold);border-radius:14px;width:min(620px,calc(100vw - 28px));max-height:86vh;padding:16px;overflow:auto;}
+#dedupDlg::backdrop,#pickDlg::backdrop{background:rgba(0,0,0,.7);}
+#dedupDlg h2,#pickDlg h2{margin:0 0 6px;}
+.grp{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;}
+.grp h3{margin:0 0 4px;font-size:max(.625rem,calc(1rem - 2pt));color:var(--gold);}
+.grp .ln{font-size:max(.625rem,calc(.9375rem - 2pt));padding:3px 0;border-top:1px dashed var(--line);}
+.grp .ln.first{border-top:0;}
+.grp .res{font-size:max(.625rem,calc(.875rem - 2pt));color:var(--sub);margin-top:4px;}
+#dedupList{margin-top:12px;}
+.pk{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;}
+.pk legend{font-weight:800;color:var(--gold);padding:0 6px;}
+.pk label{display:flex;gap:8px;align-items:flex-start;font-weight:500;margin:4px 0;}
+.urls{font-size:max(.625rem,calc(.875rem - 2pt));word-break:break-all;background:#20060c;border-radius:6px;padding:6px 8px;margin:4px 0;}
+.linkbtn{background:none;border:0;color:var(--gold);text-decoration:underline;font:inherit;padding:0;min-height:32px;cursor:pointer;}

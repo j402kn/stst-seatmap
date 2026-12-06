@@ -71,7 +71,7 @@ function renderTables(){
   const tb=document.querySelector('#ticketTable tbody');tb.innerHTML='';
   filtered(tickets).slice().sort(byDate).forEach(t=>{
     const tr=document.createElement('tr');tr.dataset.key=t.seat.key;
-    tr.innerHTML=`<td>${esc(t.date.short)}${evHTML(t)}</td><td>${esc(t.time)}</td><td>${teamIcon(t)}</td><td>${tagFor(t)}<button type="button" class="seatbtn">${esc(t.seatRaw)}</button></td><td>${esc(t.drink)}</td>`;
+    tr.innerHTML=`<td>${esc(t.date.short)}${evHTML(t)}</td><td>${esc(t.time)}</td><td>${teamIcon(t)}</td><td>${dupTag(t)}${tagFor(t)}<button type="button" class="seatbtn">${esc(t.seatRaw)}</button></td><td>${esc(t.drink)}</td>`;
     tr.querySelector('.seatbtn').onclick=()=>highlightSeat(t.seat.key);
     tb.appendChild(tr);
   });
